@@ -1,0 +1,3 @@
+LOW 3
+HIGH 2
+LOW 7
