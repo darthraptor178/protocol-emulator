@@ -22,8 +22,25 @@ module tt_um_darthraptor178_protocol_emulator(
  assign uo_out = {3'b0, pin, 3'b0, running};
  wire _unused = &{1'b0,uio_in[7:3]};
 
- always @(posedge clk) begin
-    if (!rst_n || !ena) begin
+ wire store = ena && !running && armed && cmd == 3 && have_low && length < 16;
+ always @(posedge clk)
+    if (store)
+        code[length[3:0]] <= {ui_in, low_byte};
+
+ // rst_n uses the flip-flops' own reset pins, so state is known without a clock.
+ // The program memory is not reset; length = 0 marks it as empty.
+ always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+        running <= 0;
+        pin <= 1;
+        length <= 0;
+        pc <= 0;
+        remaining <= 0;
+        low_byte <= 0;
+        payload <= 0;
+        armed <= 0;
+        have_low <= 0;
+    end else if (!ena) begin
         running <= 0;
         pin <= 1;
         length <= 0;
@@ -55,8 +72,7 @@ module tt_um_darthraptor178_protocol_emulator(
             case (cmd)
                 1: begin length <= 0; have_low <= 0; end
                 2: begin low_byte <= ui_in; have_low <= 1; end
-                3: if (have_low && length < 16) begin
-                    code[length[3:0]] <= {ui_in, low_byte};
+                3: if (store) begin
                     length <= length + 1'b1;
                     have_low <= 0;
                 end
